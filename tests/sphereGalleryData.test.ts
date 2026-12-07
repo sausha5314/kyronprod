@@ -5,6 +5,7 @@ import {
   SPHERE_COUNT,
   SPHERE_MEDIA_BASE_URL,
   getSphereVideoUrl,
+  getSphereFallbackPoster,
   computeFibonacciSpherePoint,
   computeSphereMetrics,
   shouldPauseSphereVideo,
@@ -94,5 +95,12 @@ describe('sphereGalleryData', () => {
     assert.equal(s.lightboxIndex, 5);
     s = nextSphereGalleryState(s, { type: 'escape' });
     assert.equal(s.lightboxIndex, null);
+  });
+
+  it('provides cyclic local poster URLs for all sphere/index fallback cards', () => {
+    const first = getSphereFallbackPoster(0);
+    const wrapped = getSphereFallbackPoster(7);
+    assert.ok(first.startsWith('/images/'));
+    assert.equal(wrapped, first);
   });
 });

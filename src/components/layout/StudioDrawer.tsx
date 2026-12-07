@@ -7,8 +7,10 @@ import { CASE_STUDIES } from '@/data/work';
 import { PACKAGES } from '@/data/packages';
 import { SITE_CONFIG } from '@/config/site';
 import { InstagramIcon, MailIcon, YouTubeIcon } from '@/components/ui/SocialIcons';
+import { MarketingModelsShowcase } from '@/components/three/MarketingModelsShowcase';
 import { useStudioUI } from '@/components/providers/StudioUIProvider';
 import { scrollToTrackProgress } from '@/lib/utils/scrollNavigation';
+import { submitStudioLead } from '@/lib/utils/submitLead';
 
 const SCOPES: EnquiryScope[] = ['ADS', 'CONTENT', 'SEO', 'BRANDING'];
 
@@ -28,6 +30,8 @@ export function StudioDrawer() {
   const [brandInput, setBrandInput] = useState('');
   const [pkgSelect, setPkgSelect] = useState('Growth (Most Booked)');
   const [selectedScopes, setSelectedScopes] = useState<EnquiryScope[]>(['ADS', 'CONTENT']);
+  const [briefTrap, setBriefTrap] = useState('');
+  const [briefSubmitting, setBriefSubmitting] = useState(false);
   const [briefErr, setBriefErr] = useState(false);
   const [briefOk, setBriefOk] = useState('');
 
@@ -54,18 +58,35 @@ export function StudioDrawer() {
     );
   };
 
-  const handleBriefSubmit = (e: React.FormEvent) => {
+  const handleBriefSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (briefSubmitting) return;
     const brand = brandInput.trim();
     if (!brand) {
       setBriefErr(true);
       setBriefOk('');
       return;
     }
+    const localMsg = `Brief received for ${brand} — ${pkgSelect}${selectedScopes.length ? ` (${selectedScopes.join(', ')})` : ''}. Kyron Productions (Bhilai · Raipur) will follow up shortly.`;
     setBriefErr(false);
-    setBriefOk(
-      `Brief received for ${brand} — ${pkgSelect}${selectedScopes.length ? ` (${selectedScopes.join(', ')})` : ''}. Kyron Productions (Bhilai · Raipur) will follow up shortly.`,
+    setBriefSubmitting(true);
+    const apiRes = await submitStudioLead(
+      {
+        type: 'brief',
+        brand,
+        plan: pkgSelect,
+        scopes: selectedScopes,
+        companyWebsite: briefTrap,
+      },
+      localMsg,
     );
+    setBriefSubmitting(false);
+    if (!apiRes.ok) {
+      setBriefErr(true);
+      setBriefOk('');
+      return;
+    }
+    setBriefOk(apiRes.message);
   };
 
   return (
@@ -245,6 +266,7 @@ export function StudioDrawer() {
                 <span>IN-HOUSE PRODUCTION</span>
               </div>
             </div>
+            <MarketingModelsShowcase isVisible={drawerOpen && drawerTab === 'studio'} />
             <div className="dr-nav" aria-label="Jump to section">
               <button
                 type="button"
@@ -340,6 +362,16 @@ export function StudioDrawer() {
             noValidate
             onSubmit={handleBriefSubmit}
           >
+            <input
+              type="text"
+              name="companyWebsite"
+              tabIndex={-1}
+              autoComplete="off"
+              value={briefTrap}
+              onChange={e => setBriefTrap(e.target.value)}
+              aria-hidden="true"
+              style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0 }}
+            />
             <div className="dr-field">
               <label htmlFor="brandInput">BRAND OR COMPANY NAME</label>
               <input
@@ -384,8 +416,8 @@ export function StudioDrawer() {
             <div className="dr-ok" id="briefOk" hidden={!briefOk}>
               {briefOk}
             </div>
-            <button type="submit" className="dr-cta">
-              Request Proposal →
+            <button type="submit" className="dr-cta" disabled={briefSubmitting}>
+              {briefSubmitting ? 'Sending Proposal…' : 'Request Proposal →'}
             </button>
           </form>
         </div>

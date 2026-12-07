@@ -7,6 +7,7 @@ import { TEAM_MEMBERS } from '../src/data/teamCrew';
 import { FEATURED_REELS } from '../src/data/reelsAndClients';
 import { SERVICE_MEDIA_MAP } from '../src/lib/animations/servicesStage';
 import { PACKAGES } from '../src/data/packages';
+import { SPHERE_POSTER_STILLS } from '../src/data/sphereGalleryData';
 
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
@@ -17,6 +18,7 @@ describe('migrated assets & data integrity', () => {
       ...TEAM_MEMBERS.map(m => m.photoUrl),
       ...FEATURED_REELS.map(r => r.previewImg),
       ...Object.values(SERVICE_MEDIA_MAP),
+      ...SPHERE_POSTER_STILLS,
     ];
 
     for (const rel of paths) {

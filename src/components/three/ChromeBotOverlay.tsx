@@ -1,14 +1,37 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Volume2, VolumeX } from 'lucide-react';
+import { motion } from 'motion/react';
+import {
+  Clapperboard,
+  Megaphone,
+  Search,
+  Sparkles,
+  TrendingUp,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { initFloatingChromeBot } from '@/lib/three/floatingChromeBot';
-import { getDocTop } from '@/lib/utils/scrollNavigation';
+import type { MarketingPropKey } from '@/lib/three/marketingProps3D';
+import { getDocTop, scrollToLandingSection } from '@/lib/utils/scrollNavigation';
 
 gsap.registerPlugin(ScrollTrigger);
+
+function PropRoleIcon({ propKey }: { propKey: MarketingPropKey }) {
+  switch (propKey) {
+    case 'cinema':
+      return <Clapperboard size={12} strokeWidth={2.1} aria-hidden="true" />;
+    case 'growth':
+      return <TrendingUp size={12} strokeWidth={2.1} aria-hidden="true" />;
+    case 'signal':
+      return <Megaphone size={12} strokeWidth={2.1} aria-hidden="true" />;
+    default:
+      return <Search size={12} strokeWidth={2.1} aria-hidden="true" />;
+  }
+}
 
 export function ChromeBotOverlay() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -16,6 +39,7 @@ export function ChromeBotOverlay() {
   const badgeRef = useRef<HTMLSpanElement | null>(null);
   const textRef = useRef<HTMLParagraphElement | null>(null);
   const soundBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [activePropKey, setActivePropKey] = useState<MarketingPropKey>('cinema');
 
   useEffect(() => {
     const canvasEl = canvasRef.current;
@@ -30,6 +54,7 @@ export function ChromeBotOverlay() {
       speechBadgeEl: badgeRef.current,
       speechTextEl: textRef.current,
       soundToggleEl: soundBtnRef.current,
+      onStageSync: (_stageId, propKey) => setActivePropKey(propKey),
       getAnchors: () => {
         const trackEl = document.getElementById('track');
         const vh = Math.max(1, window.innerHeight);
@@ -60,6 +85,16 @@ export function ChromeBotOverlay() {
         <div className="bot-speech-card">
           <div className="bot-speech-top">
             <div className="bot-speech-meta">
+              <motion.span
+                key={activePropKey}
+                className="bot-role-ico"
+                initial={{ scale: 0.72, rotate: -14, opacity: 0.4 }}
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                aria-hidden="true"
+              >
+                <PropRoleIcon propKey={activePropKey} />
+              </motion.span>
               <span className="bot-speech-name">Kyro</span>
               <span className="bot-speech-sep" aria-hidden="true">
                 ·
@@ -91,6 +126,32 @@ export function ChromeBotOverlay() {
           <p ref={textRef} className="bot-speech-text" id="botSpeechText">
             Hi! I&apos;m Kyro — scroll down to watch our films fly in 3D!
           </p>
+          <div className="bot-speech-actions">
+            <button
+              type="button"
+              className="bot-tip-btn"
+              id="botTipBtn"
+              onClick={() => {
+                const botApi = (
+                  window as unknown as {
+                    __KYRON_BOT__?: { triggerPulse?: (opts: { cycleTip?: boolean }) => void };
+                  }
+                ).__KYRON_BOT__;
+                botApi?.triggerPulse?.({ cycleTip: true });
+              }}
+            >
+              <Sparkles size={11} strokeWidth={2.2} aria-hidden="true" />
+              <span>Growth Tip</span>
+            </button>
+            <button
+              type="button"
+              className="bot-audit-jump"
+              id="botAuditJumpBtn"
+              onClick={() => scrollToLandingSection('brandAudit', 'smooth')}
+            >
+              Free Audit →
+            </button>
+          </div>
         </div>
       </div>
     </>

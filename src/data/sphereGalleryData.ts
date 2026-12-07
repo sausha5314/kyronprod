@@ -467,3 +467,18 @@ export function nextSphereGalleryState(
       return state;
   }
 }
+
+export const SPHERE_POSTER_STILLS = [
+  '/images/preview_ink_reveal_1795206008460.jpg',
+  '/images/preview_particle_self_1795206003720.jpg',
+  '/images/preview_roadster_3d_1795206033781.jpg',
+  '/images/preview_robot_jellyfish_1795206002881.jpg',
+  '/images/preview_space_voyage_1795206066174.jpg',
+  '/images/preview_honey_bee_1795206003247.jpg',
+  '/images/preview_helion_dispatch_1795206018925.jpg',
+] as const;
+
+export function getSphereFallbackPoster(index: number): string {
+  const safeIdx = Math.abs(Math.floor(index)) % SPHERE_POSTER_STILLS.length;
+  return SPHERE_POSTER_STILLS[safeIdx];
+}

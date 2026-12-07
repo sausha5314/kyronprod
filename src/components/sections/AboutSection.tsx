@@ -1,7 +1,21 @@
 'use client';
 
+import { motion } from 'motion/react';
+import {
+  Award,
+  BarChart3,
+  Camera,
+  Clapperboard,
+  Compass,
+  Film,
+  Flame,
+  Layers,
+  Share2,
+} from 'lucide-react';
 import { STUDIO_PROOF_STATS } from '@/data/packages';
 import { useStudioUI } from '@/components/providers/StudioUIProvider';
+
+const STAT_ICONS = [Award, Flame, Compass, Clapperboard];
 
 export function AboutSection() {
   const { openDrawer, scrollToSection, enquireWithPlan } = useStudioUI();
@@ -50,6 +64,15 @@ export function AboutSection() {
                 >
                   Compare Growth Packages
                 </button>
+                <button
+                  type="button"
+                  className="lp-btn-sec lp-btn-lab"
+                  id="introStudioLabBtn"
+                  onClick={() => openDrawer('studio')}
+                >
+                  <Layers size={14} strokeWidth={2.1} aria-hidden="true" />
+                  <span>3D Studio Lab</span>
+                </button>
               </div>
             </div>
             <div
@@ -64,23 +87,33 @@ export function AboutSection() {
               </div>
               <div>
                 <div className="pkg-row">
-                  <span>Reels &amp; Short-Form Film</span>
+                  <span className="pkg-row-lbl">
+                    <Film size={13} strokeWidth={2} aria-hidden="true" /> Reels &amp; Short-Form Film
+                  </span>
                   <strong>8 / month</strong>
                 </div>
                 <div className="pkg-row">
-                  <span>Static Design Posts</span>
+                  <span className="pkg-row-lbl">
+                    <Layers size={13} strokeWidth={2} aria-hidden="true" /> Static Design Posts
+                  </span>
                   <strong>8 / month</strong>
                 </div>
                 <div className="pkg-row">
-                  <span>Stories &amp; Page Handling</span>
+                  <span className="pkg-row-lbl">
+                    <Share2 size={13} strokeWidth={2} aria-hidden="true" /> Stories &amp; Page Handling
+                  </span>
                   <strong>Included</strong>
                 </div>
                 <div className="pkg-row">
-                  <span>In-House Shoot Day</span>
+                  <span className="pkg-row-lbl">
+                    <Camera size={13} strokeWidth={2} aria-hidden="true" /> In-House Shoot Day
+                  </span>
                   <strong>1 / month</strong>
                 </div>
                 <div className="pkg-row">
-                  <span>Performance Reporting</span>
+                  <span className="pkg-row-lbl">
+                    <BarChart3 size={13} strokeWidth={2} aria-hidden="true" /> Performance Reporting
+                  </span>
                   <strong>Monthly PDF</strong>
                 </div>
               </div>
@@ -101,14 +134,25 @@ export function AboutSection() {
             aria-label="Studio track record"
             data-reveal
           >
-            {STUDIO_PROOF_STATS.map(stat => (
-              <div key={stat.label} className="lp-proof-cell">
-                <strong data-count={stat.count} data-suffix={stat.suffix}>
-                  {stat.display}
-                </strong>
-                <span>{stat.label}</span>
-              </div>
-            ))}
+            {STUDIO_PROOF_STATS.map((stat, idx) => {
+              const Icon = STAT_ICONS[idx % STAT_ICONS.length];
+              return (
+                <motion.div
+                  key={stat.label}
+                  className="lp-proof-cell"
+                  whileHover={{ y: -3 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                >
+                  <span className="lp-proof-ico" aria-hidden="true">
+                    <Icon size={14} strokeWidth={2.1} />
+                  </span>
+                  <strong data-count={stat.count} data-suffix={stat.suffix}>
+                    {stat.display}
+                  </strong>
+                  <span>{stat.label}</span>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>

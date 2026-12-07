@@ -8,8 +8,14 @@ import {
 import {
   getBotSectionScript,
   computeBotBubblePlacement,
+  getKyroMarketingTip,
 } from '@/data/botNarration';
 import { createRoboKidAudio } from '@/lib/audio/roboKidAudio';
+import {
+  buildMarketingPropMeshes,
+  resolveMarketingPropForStage,
+  type MarketingPropKey,
+} from '@/lib/three/marketingProps3D';
 
 export interface InitFloatingChromeBotOptions {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,6 +30,7 @@ export interface InitFloatingChromeBotOptions {
   speechTextEl?: HTMLElement | null;
   soundToggleEl?: HTMLButtonElement | null;
   getAnchors: () => BotSectionAnchors;
+  onStageSync?: (stageId: string, propKey: MarketingPropKey) => void;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -67,6 +74,7 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
     speechTextEl,
     soundToggleEl,
     getAnchors,
+    onStageSync,
   } = opts;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isSoftwareGl = detectSoftwareGl();
@@ -287,8 +295,17 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
   const stemGeo = new THREE.CylinderGeometry(0.022, 0.03, 0.42, 16);
   const stemMesh = new THREE.Mesh(stemGeo, chromeMat);
   stemMesh.position.set(0, 1.15, 0);
-  const ballGeo = new THREE.SphereGeometry(0.095, 20, 16);
-  const ballMesh = new THREE.Mesh(ballGeo, chromeMat);
+  const antennaTipMat = new THREE.MeshPhysicalMaterial({
+    color: 0xa474f7,
+    emissive: 0x8849ee,
+    emissiveIntensity: 0.72,
+    metalness: 0.25,
+    roughness: 0.12,
+    clearcoat: 0.9,
+  });
+  injectBotShader(antennaTipMat, 'antenna');
+  const ballGeo = new THREE.SphereGeometry(0.105, 20, 16);
+  const ballMesh = new THREE.Mesh(ballGeo, antennaTipMat);
   ballMesh.position.set(0, 1.38, 0);
   botPivot.add(stemMesh, ballMesh);
 
@@ -309,6 +326,30 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
   haloMesh.position.set(0, -1.26, 0);
   haloMesh.rotation.x = 0.92 * (Math.PI / 2);
   botPivot.add(haloMesh);
+
+  // Orbiting 3D Digital Marketing Prop + Metric Sparks around Kyro
+  const marketingProps = buildMarketingPropMeshes(THREE, chromeMat);
+  const propOrbitGroup = new THREE.Group();
+  propOrbitGroup.position.set(-1.72, 0.42, -0.15);
+  botRoot.add(propOrbitGroup);
+  const propKeys: MarketingPropKey[] = ['cinema', 'growth', 'signal', 'seo'];
+  const propScales: Record<MarketingPropKey, number> = {
+    cinema: 0,
+    growth: 0,
+    signal: 0,
+    seo: 0,
+  };
+  for (const k of propKeys) {
+    const g = marketingProps.groups[k];
+    g.visible = false;
+    g.scale.setScalar(0.01);
+    propOrbitGroup.add(g);
+  }
+  const sparkOrbitGroup = new THREE.Group();
+  botRoot.add(sparkOrbitGroup);
+  for (const spark of marketingProps.sparks) {
+    sparkOrbitGroup.add(spark);
+  }
 
   const shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = 128;
@@ -492,8 +533,12 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
   let reactionMode = 0;
   let nextAutoPulseAt = performance.now() + 1800;
 
-  function triggerPulse(options: { silent?: boolean; auto?: boolean } = {}) {
-    if (botUniforms.uReveal.value < 0.65 || pulseActive) return;
+  let activePropKey: MarketingPropKey = resolveMarketingPropForStage(activeStage);
+  let narrationBadgeText = getBotSectionScript(activeStage).badge;
+
+  function triggerPulse(options: { silent?: boolean; auto?: boolean; cycleTip?: boolean } = {}) {
+    if (options.auto && (botUniforms.uReveal.value < 0.65 || pulseActive)) return;
+
     pulseActive = true;
     pulseElapsed = 0;
     if (options.auto) {
@@ -506,6 +551,17 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
     pulseRingMesh.scale.setScalar(1.0);
     pulseRingMat.opacity = 0.82;
     nextAutoPulseAt = performance.now() + 7800;
+
+    if (!options.auto && options.cycleTip) {
+      const tip = getKyroMarketingTip(botClicks - 1);
+      narrationBadgeText = tip.badge;
+      narrationText = tip.text;
+      activePropKey = tip.propKey;
+      if (speechBadgeEl) speechBadgeEl.textContent = tip.badge;
+      if (speechTextEl) speechTextEl.textContent = tip.text;
+      onStageSync?.(activeStage, activePropKey);
+    }
+
     if (!options.silent) {
       triggerSpeechVisualEffect();
       roboAudio.playClickChirp();
@@ -516,7 +572,10 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
     const script = getBotSectionScript(stageId);
     const changed = stageId !== narrationStage;
     narrationStage = stageId;
+    narrationBadgeText = script.badge;
     narrationText = script.text;
+    activePropKey = resolveMarketingPropForStage(stageId);
+    onStageSync?.(stageId, activePropKey);
 
     if (speechBadgeEl) speechBadgeEl.textContent = script.badge;
     if (speechTextEl) speechTextEl.textContent = script.text;
@@ -655,7 +714,7 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
     pointerNdc.set(nx, ny);
     raycaster.setFromCamera(pointerNdc, camera);
     if (raycaster.intersectObjects(_hitMeshes, false).length > 0) {
-      triggerPulse();
+      triggerPulse({ cycleTip: true });
     }
   };
 
@@ -857,6 +916,7 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
     let reactY = 0;
     let reactZ = 0;
     let eyeScaleY = 1;
+    let rightEyeScaleY = 1;
 
     if (pulseActive) {
       pulseElapsed += realDt;
@@ -871,12 +931,14 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
           const k = easeOutPower2(pulseElapsed / 0.16);
           reactX = -0.42 * k;
           reactY = 0.2 * k;
-          eyeScaleY = 1 - 0.78 * k;
+          eyeScaleY = 1 - 0.18 * k;
+          rightEyeScaleY = 1 - 0.85 * k;
         } else {
           const k = easeOutElastic(clamp((pulseElapsed - 0.16) / 0.9, 0, 1));
           reactX = -0.42 * (1 - k);
           reactY = 0.2 * (1 - k);
-          eyeScaleY = 0.22 + 0.78 * clamp((pulseElapsed - 0.16) / 0.28, 0, 1);
+          eyeScaleY = 0.82 + 0.18 * clamp((pulseElapsed - 0.16) / 0.28, 0, 1);
+          rightEyeScaleY = 0.15 + 0.85 * clamp((pulseElapsed - 0.16) / 0.28, 0, 1);
         }
       } else {
         const spinT = clamp(pulseElapsed / 0.95, 0, 1);
@@ -909,15 +971,48 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
           nextBlinkAt = now + 2800 + Math.random() * 2400;
         }
       }
+      rightEyeScaleY = eyeScaleY;
     }
     leftEye.scale.y = clamp(eyeScaleY, 0.1, 1);
-    rightEye.scale.y = clamp(eyeScaleY, 0.1, 1);
+    rightEye.scale.y = clamp(rightEyeScaleY, 0.1, 1);
 
     botPivot.rotation.set(
       curBasePitch + curLookX + reactX,
       curBaseYaw + triggerAnim.twirlRad + curLookY + reactY,
       curBaseRoll + curLookZ + reactZ,
     );
+
+    // Keep orbiting 3D prop clear of speech bubble and strictly inside viewport edges
+    const nearEdge = Math.abs(curXNdc) > 0.35;
+    const targetSideX = nearEdge
+      ? curXNdc < 0
+        ? 1.12
+        : -1.12
+      : lastBubbleSide === 'right'
+        ? -1.68
+        : 1.68;
+    const targetSideY = (nearEdge ? 1.56 : 0.48) + Math.sin(floatPhase * 1.15 + 0.7) * 0.14;
+    const propFollow = reducedMotion ? 1 : 1 - Math.exp(-5.5 * realDt);
+    propOrbitGroup.position.x += (targetSideX - propOrbitGroup.position.x) * propFollow;
+    propOrbitGroup.position.y += (targetSideY * reveal - propOrbitGroup.position.y) * propFollow;
+    propOrbitGroup.rotation.y += realDt * 0.72;
+    propOrbitGroup.rotation.z = Math.sin(floatPhase * 0.8) * 0.09;
+
+    const scaleAlpha = reducedMotion ? 1 : 1 - Math.exp(-9.0 * realDt);
+    for (const k of propKeys) {
+      const targetS = k === activePropKey ? 0.62 * reveal : 0;
+      propScales[k] += (targetS - propScales[k]) * scaleAlpha;
+      const g = marketingProps.groups[k];
+      if (propScales[k] > 0.025) {
+        g.visible = true;
+        g.scale.setScalar(propScales[k]);
+      } else {
+        g.visible = false;
+      }
+    }
+
+    antennaTipMat.emissiveIntensity =
+      0.55 + (isCurrentlySpeaking ? 0.85 : 0.25) * (0.5 + 0.5 * Math.sin(now * 0.01));
 
     if (!reducedMotion) {
       floatPhase += dt * (1.6 + Math.min(2.0, Math.abs(scrollVel) * 0.001));
@@ -929,9 +1024,25 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
       haloMesh.rotation.z += dt * (0.48 + triggerAnim.haloBoost + Math.min(2.8, Math.abs(scrollVel) * 0.002));
       haloMesh.position.y = -1.26 + Math.sin(floatPhase * 1.4) * 0.04;
       shadowMat.opacity = (0.78 - Math.sin(floatPhase) * 0.12 - triggerAnim.hopY * 0.3) * reveal;
+
+      marketingProps.sparks.forEach((spark, idx) => {
+        const ang = floatPhase * 0.9 + (idx * Math.PI) / 2;
+        const rad = 1.24 + (idx % 2) * 0.18;
+        spark.position.set(
+          Math.cos(ang) * rad,
+          -0.96 + Math.sin(ang * 2 + floatPhase) * 0.22,
+          Math.sin(ang) * 0.62,
+        );
+        spark.rotation.x += realDt * 1.2;
+        spark.rotation.y += realDt * 1.6;
+        spark.scale.setScalar(Math.max(0.01, reveal * (0.75 + 0.25 * Math.sin(ang))));
+      });
     } else {
       botPivot.position.set(0, 0, 0);
       shadowMat.opacity = 0.78 * reveal;
+      marketingProps.sparks.forEach(spark => {
+        spark.scale.setScalar(0.01);
+      });
     }
 
     renderer.render(scene, camera);
@@ -944,6 +1055,7 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
       return {
         activeStage,
         narrationStage,
+        narrationBadgeText,
         narrationText,
         bubbleSide: lastBubbleSide,
         soundMuted: audioStats.muted,
@@ -961,6 +1073,7 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
         speechEventsCount,
         scrollTriggersRegistered: scrollTriggerInstances.length,
         triggersFired: triggerAnim.triggersFired,
+        activePropKey,
       };
     },
     triggerPulse,
@@ -1011,6 +1124,8 @@ export function initFloatingChromeBot(opts: InitFloatingChromeBotOptions): () =>
     chromeMat.dispose();
     visorMat.dispose();
     eyeMat.dispose();
+    antennaTipMat.dispose();
+    marketingProps.dispose();
     shadowMat.dispose();
     shadowTex.dispose();
     pulseRingMat.dispose();

@@ -1,3 +1,4 @@
+import { TrendingUp } from 'lucide-react';
 import {
   CLIENT_INSTAGRAM_ACCOUNTS,
   splitClientsIntoMarqueeRows,
@@ -43,6 +44,7 @@ function ClientMarqueeCard({
           aria-label={`Visit ${client.brand} (${client.handle}) on Instagram`}
           tabIndex={isClone ? -1 : undefined}
         >
+          <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" />
           Instagram ↗
         </a>
       </div>

@@ -3,6 +3,8 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { motion } from 'motion/react';
+import { BarChart3, Camera, Clapperboard, Film, Sparkles, TrendingUp, Users } from 'lucide-react';
 import {
   TEAM_MEMBERS,
   filterTeamMembers,
@@ -17,6 +19,19 @@ const FILTER_OPTIONS: Array<{ key: TeamSpecialty; label: string }> = [
   { key: 'film', label: 'Film & Edit' },
   { key: 'growth', label: 'Growth & Ads' },
 ];
+
+function FilterIcon({ filter }: { filter: TeamSpecialty }) {
+  if (filter === 'film') return <Film size={12} strokeWidth={2.1} aria-hidden="true" />;
+  if (filter === 'growth') return <TrendingUp size={12} strokeWidth={2.1} aria-hidden="true" />;
+  return <Users size={12} strokeWidth={2.1} aria-hidden="true" />;
+}
+
+function CrewRoleBadgeIcon({ memberId }: { memberId: string }) {
+  if (memberId.includes('meera')) return <Camera size={12} strokeWidth={2.1} aria-hidden="true" />;
+  if (memberId.includes('rohan')) return <BarChart3 size={12} strokeWidth={2.1} aria-hidden="true" />;
+  if (memberId.includes('ananya')) return <Clapperboard size={12} strokeWidth={2.1} aria-hidden="true" />;
+  return <Sparkles size={12} strokeWidth={2.1} aria-hidden="true" />;
+}
 
 export function TeamSection() {
   const { briefWithTeamMember, refreshStackDeck } = useStudioUI();
@@ -107,7 +122,8 @@ export function TeamSection() {
                     aria-pressed={filterKey === opt.key}
                     onClick={() => handleFilterChange(opt.key)}
                   >
-                    {opt.label}
+                    <FilterIcon filter={opt.key} />
+                    <span>{opt.label}</span>
                   </button>
                 ))}
               </div>
@@ -149,9 +165,17 @@ export function TeamSection() {
                 <span>BHILAI · RAIPUR</span>
               </div>
               <figcaption className="team-stage-foot">
-                <div className="team-stage-moniker" id="teamStageMoniker">
-                  {selectedMember.playfulTitle}
-                </div>
+                <motion.div
+                  key={selectedMember.id}
+                  className="team-stage-moniker"
+                  id="teamStageMoniker"
+                  initial={{ opacity: 0.4, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.28 }}
+                >
+                  <CrewRoleBadgeIcon memberId={selectedMember.id} />
+                  <span>{selectedMember.playfulTitle}</span>
+                </motion.div>
                 <div className="team-stage-role" id="teamStageRole">
                   {selectedMember.role}
                 </div>
@@ -193,7 +217,12 @@ export function TeamSection() {
                         {String(idx + 1).padStart(2, '0')}
                       </span>
                       <span className="team-cast-info">
-                        <span className="team-cast-name">{member.name}</span>
+                        <span className="team-cast-name">
+                          <span className="team-cast-ico" aria-hidden="true">
+                            <CrewRoleBadgeIcon memberId={member.id} />
+                          </span>
+                          {member.name}
+                        </span>
                         <span className="team-cast-sub">
                           {member.role} · {member.playfulTitle}
                         </span>

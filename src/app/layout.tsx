@@ -64,6 +64,17 @@ export const metadata: Metadata = {
   },
 };
 
+const studioStructuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfessionalService',
+  name: SITE_CONFIG.name,
+  description: SITE_CONFIG.description,
+  email: SITE_CONFIG.email,
+  areaServed: ['Bhilai', 'Raipur', 'Chhattisgarh', 'India'],
+  sameAs: [SITE_CONFIG.instagramUrl, SITE_CONFIG.youtubeUrl],
+  ...(metadataBase ? { url: metadataBase.toString() } : {}),
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -78,6 +89,16 @@ export default function RootLayout({
 
   return (
     <html lang="en" className={fontVars}>
+      <head>
+        <link
+          rel="preconnect"
+          href="https://pub-86dc5b5484314368ac5436a674b0d919.r2.dev"
+          crossOrigin="anonymous"
+        />
+        <script type="application/ld+json">
+          {JSON.stringify(studioStructuredData).replace(/</g, '\\u003c')}
+        </script>
+      </head>
       <body>{children}</body>
     </html>
   );

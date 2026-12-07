@@ -4,6 +4,15 @@ import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
+  Clapperboard,
+  Palette,
+  Play,
+  Search,
+  Target,
+  TrendingUp,
+  UserCheck,
+} from 'lucide-react';
+import {
   STUDIO_SERVICES,
   SERVICE_MEDIA_MAP,
   computeRelativeOrbitSlot,
@@ -12,7 +21,21 @@ import {
   wrapServiceIndex,
 } from '@/lib/animations/servicesStage';
 import { FREE_BRAND_AUDIT_COPY, validateBrandAudit } from '@/lib/utils/brandAudit';
+import { submitStudioLead } from '@/lib/utils/submitLead';
 import { useStudioUI } from '@/components/providers/StudioUIProvider';
+
+function ServiceScopeIcon({ scope }: { scope: string }) {
+  switch (scope) {
+    case 'ADS':
+      return <TrendingUp size={13} strokeWidth={2.2} aria-hidden="true" />;
+    case 'CONTENT':
+      return <Clapperboard size={13} strokeWidth={2.2} aria-hidden="true" />;
+    case 'SEO':
+      return <Search size={13} strokeWidth={2.2} aria-hidden="true" />;
+    default:
+      return <Palette size={13} strokeWidth={2.2} aria-hidden="true" />;
+  }
+}
 
 export function ServicesSection() {
   const { enquireWithScope, registerAuditFocusHandler } = useStudioUI();
@@ -22,6 +45,8 @@ export function ServicesSection() {
 
   const [auditHandle, setAuditHandle] = useState('');
   const [auditContact, setAuditContact] = useState('');
+  const [auditTrap, setAuditTrap] = useState('');
+  const [auditSubmitting, setAuditSubmitting] = useState(false);
   const [auditErr, setAuditErr] = useState('');
   const [auditOk, setAuditOk] = useState('');
 
@@ -259,8 +284,9 @@ export function ServicesSection() {
     }
   };
 
-  const handleAuditSubmit = (e: React.FormEvent) => {
+  const handleAuditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (auditSubmitting) return;
     const res = validateBrandAudit({
       pageHandle: auditHandle,
       contact: auditContact,
@@ -270,10 +296,25 @@ export function ServicesSection() {
       setAuditOk('');
       return;
     }
+    const localMsg = `Audit requested for ${res.normalizedHandle}. Our strategists at Kyron Productions will review your content, profile, and competition and send honest notes to ${res.normalizedContact} within 24 hours — no pitch attached.`;
     setAuditErr('');
-    setAuditOk(
-      `Audit requested for ${res.normalizedHandle}. Our strategists at Kyron Productions will review your content, profile, and competition and send honest notes to ${res.normalizedContact} within 24 hours — no pitch attached.`,
+    setAuditSubmitting(true);
+    const apiRes = await submitStudioLead(
+      {
+        type: 'audit',
+        handle: auditHandle,
+        contact: auditContact,
+        companyWebsite: auditTrap,
+      },
+      localMsg,
     );
+    setAuditSubmitting(false);
+    if (!apiRes.ok) {
+      setAuditErr(apiRes.error);
+      setAuditOk('');
+      return;
+    }
+    setAuditOk(apiRes.message);
   };
 
   return (
@@ -352,7 +393,10 @@ export function ServicesSection() {
                             draggable={false}
                           />
                           <div className="srv-card-scrim" aria-hidden="true" />
-                          <div className="srv-card-num">{srv.eyebrow}</div>
+                          <div className="srv-card-num">
+                            <ServiceScopeIcon scope={srv.scope} />
+                            <span>{srv.eyebrow}</span>
+                          </div>
                           <div className="srv-card-cadence">{srv.cadenceNote}</div>
                         </div>
                         <div className="srv-card-body">
@@ -404,11 +448,17 @@ export function ServicesSection() {
                 </h3>
                 <p className="audit-desc">{FREE_BRAND_AUDIT_COPY.description}</p>
                 <div className="audit-pillars" aria-label="What we review">
-                  <span>Content &amp; Reel Hooks</span>
+                  <span>
+                    <Play size={11} strokeWidth={2.2} aria-hidden="true" /> Content &amp; Reel Hooks
+                  </span>
                   <i>·</i>
-                  <span>Profile Positioning</span>
+                  <span>
+                    <UserCheck size={11} strokeWidth={2.2} aria-hidden="true" /> Profile Positioning
+                  </span>
                   <i>·</i>
-                  <span>Competitor Gap</span>
+                  <span>
+                    <Target size={11} strokeWidth={2.2} aria-hidden="true" /> Competitor Gap
+                  </span>
                 </div>
                 <form
                   className="audit-form"
@@ -416,6 +466,16 @@ export function ServicesSection() {
                   noValidate
                   onSubmit={handleAuditSubmit}
                 >
+                  <input
+                    type="text"
+                    name="companyWebsite"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={auditTrap}
+                    onChange={e => setAuditTrap(e.target.value)}
+                    aria-hidden="true"
+                    style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0 }}
+                  />
                   <div className="audit-form-grid">
                     <div className="dr-field">
                       <label htmlFor="auditHandle">INSTAGRAM PAGE OR HANDLE</label>
@@ -447,8 +507,13 @@ export function ServicesSection() {
                   <div className="dr-ok" id="auditOk" hidden={!auditOk}>
                     {auditOk}
                   </div>
-                  <button type="submit" className="dr-cta" id="auditSubmitBtn">
-                    {FREE_BRAND_AUDIT_COPY.ctaLabel} →
+                  <button
+                    type="submit"
+                    className="dr-cta"
+                    id="auditSubmitBtn"
+                    disabled={auditSubmitting}
+                  >
+                    {auditSubmitting ? 'Sending audit request…' : `${FREE_BRAND_AUDIT_COPY.ctaLabel} →`}
                   </button>
                 </form>
               </aside>

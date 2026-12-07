@@ -1,13 +1,29 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { Clapperboard, Megaphone, Search, Sparkles } from 'lucide-react';
 import type { EnquiryScope } from '@/types';
 import { SITE_CONFIG } from '@/config/site';
 import { InstagramIcon, MailIcon, YouTubeIcon } from '@/components/ui/SocialIcons';
 import { validateEnquiry } from '@/lib/utils/enquiry';
+import { submitStudioLead } from '@/lib/utils/submitLead';
 import { useStudioUI } from '@/components/providers/StudioUIProvider';
 
 const SCOPES: EnquiryScope[] = ['ADS', 'CONTENT', 'SEO', 'BRANDING'];
+
+function ScopeChipIcon({ scope }: { scope: EnquiryScope }) {
+  switch (scope) {
+    case 'ADS':
+      return <Megaphone size={12} strokeWidth={2.2} aria-hidden="true" />;
+    case 'CONTENT':
+      return <Clapperboard size={12} strokeWidth={2.2} aria-hidden="true" />;
+    case 'SEO':
+      return <Search size={12} strokeWidth={2.2} aria-hidden="true" />;
+    default:
+      return <Sparkles size={12} strokeWidth={2.2} aria-hidden="true" />;
+  }
+}
 
 export function EnquirySection() {
   const { enquiryState, setEnquiryState, enquiryFocusNonce } = useStudioUI();
@@ -15,6 +31,8 @@ export function EnquirySection() {
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [brand, setBrand] = useState('');
+  const [trap, setTrap] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [errMsg, setErrMsg] = useState('');
   const [okMsg, setOkMsg] = useState('');
 
@@ -35,8 +53,9 @@ export function EnquirySection() {
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const res = validateEnquiry({
       name,
       contact,
@@ -50,7 +69,27 @@ export function EnquirySection() {
       return;
     }
     setErrMsg('');
-    setOkMsg(res.message);
+    setSubmitting(true);
+    const apiRes = await submitStudioLead(
+      {
+        type: 'enquiry',
+        name,
+        contact,
+        brand,
+        plan: enquiryState.plan,
+        scopes: enquiryState.scopes,
+        notes: enquiryState.notes,
+        companyWebsite: trap,
+      },
+      res.message,
+    );
+    setSubmitting(false);
+    if (!apiRes.ok) {
+      setErrMsg(apiRes.error);
+      setOkMsg('');
+      return;
+    }
+    setOkMsg(apiRes.message);
   };
 
   return (
@@ -126,6 +165,16 @@ export function EnquirySection() {
             </div>
 
             <form className="lp-form" id="enquiryForm" noValidate onSubmit={handleSubmit}>
+              <input
+                type="text"
+                name="companyWebsite"
+                tabIndex={-1}
+                autoComplete="off"
+                value={trap}
+                onChange={e => setTrap(e.target.value)}
+                aria-hidden="true"
+                style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0 }}
+              />
               <div className="lp-form-row">
                 <div className="dr-field">
                   <label htmlFor="enqName">YOUR NAME</label>
@@ -185,14 +234,18 @@ export function EnquirySection() {
                 <label>SERVICES NEEDED</label>
                 <div className="dr-chips" id="enqScopeChips">
                   {SCOPES.map(scope => (
-                    <button
+                    <motion.button
                       key={scope}
                       type="button"
                       aria-pressed={enquiryState.scopes.includes(scope)}
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.96 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 24 }}
                       onClick={() => toggleScope(scope)}
                     >
-                      {scope}
-                    </button>
+                      <ScopeChipIcon scope={scope} />
+                      <span>{scope}</span>
+                    </motion.button>
                   ))}
                 </div>
               </div>
@@ -213,8 +266,8 @@ export function EnquirySection() {
               <div className="dr-ok" id="enqOk" hidden={!okMsg}>
                 {okMsg}
               </div>
-              <button type="submit" className="dr-cta">
-                SCHEDULE DISCOVERY CALL →
+              <button type="submit" className="dr-cta" disabled={submitting}>
+                {submitting ? 'SENDING ENQUIRY…' : 'SCHEDULE DISCOVERY CALL →'}
               </button>
             </form>
           </div>

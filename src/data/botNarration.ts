@@ -144,6 +144,40 @@ export function getBotSectionScript(stageId: string): BotSectionScript {
   return BOT_SECTION_SCRIPTS[stageId] ?? BOT_SECTION_SCRIPTS.hero;
 }
 
+export interface KyroMarketingTip {
+  badge: string;
+  text: string;
+  propKey: 'cinema' | 'growth' | 'signal' | 'seo';
+}
+
+export const KYRO_MARKETING_TIPS: KyroMarketingTip[] = [
+  {
+    badge: 'Growth Tip · 01',
+    text: 'Hook viewers in the first 1.5s — motion contrast boosts 3s hold rates up to 51%!',
+    propKey: 'cinema',
+  },
+  {
+    badge: 'ROAS Tip · 02',
+    text: 'Pair 3 fresh ad hook variants weekly with organic reels to keep CPAs dropping.',
+    propKey: 'growth',
+  },
+  {
+    badge: 'Free Audit · 03',
+    text: 'Want honest feedback on your reels & bio? Tap Audit below — zero pitch attached!',
+    propKey: 'signal',
+  },
+  {
+    badge: 'SEO Tip · 04',
+    text: 'Local search + consistent reel cadence compound pipeline long after ads pause.',
+    propKey: 'seo',
+  },
+];
+
+export function getKyroMarketingTip(clickIndex: number): KyroMarketingTip {
+  const safeIdx = Math.abs(Math.floor(clickIndex)) % KYRO_MARKETING_TIPS.length;
+  return KYRO_MARKETING_TIPS[safeIdx];
+}
+
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }

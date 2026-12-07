@@ -5,6 +5,8 @@ import {
   ROBO_CLICK_MELODY,
   getBotSectionScript,
   computeBotBubblePlacement,
+  KYRO_MARKETING_TIPS,
+  getKyroMarketingTip,
 } from '../src/data/botNarration';
 
 describe('botNarration & speech bubble placement', () => {
@@ -57,5 +59,12 @@ describe('botNarration & speech bubble placement', () => {
 
     const mobileHero = computeBotBubblePlacement(0, 0.52, 102, 390, 844, 232, 64);
     assert.ok(mobileHero.left >= 12 && mobileHero.left + 232 <= 378, 'mobile bubble never overflows');
+  });
+
+  it('cycles Kyro digital marketing tips with matching 3D prop keys cleanly', () => {
+    assert.equal(KYRO_MARKETING_TIPS.length, 4);
+    assert.equal(getKyroMarketingTip(0).propKey, 'cinema');
+    assert.equal(getKyroMarketingTip(1).propKey, 'growth');
+    assert.equal(getKyroMarketingTip(4).badge, KYRO_MARKETING_TIPS[0].badge);
   });
 });

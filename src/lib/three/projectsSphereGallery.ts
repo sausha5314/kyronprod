@@ -3,6 +3,7 @@ import {
   SPHERE_COUNT,
   SPHERE_VIDEO_ASPECT,
   getSphereVideoUrl,
+  getSphereFallbackPoster,
   computeFibonacciSpherePoint,
   computeSphereMetrics,
   shouldPauseSphereVideo,
@@ -98,50 +99,106 @@ function getCanvasFontFamilies() {
   return { mono, sans, serif };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function createPlaceholderTexture(THREE: any, item: SphereMediaItem) {
-  const c = document.createElement('canvas');
-  c.width = 480;
-  c.height = 270;
+function paintCardCanvas(
+  c: HTMLCanvasElement,
+  item: SphereMediaItem,
+  posterImg?: HTMLImageElement | null,
+) {
   const ctx = c.getContext('2d');
-  if (ctx) {
-    const fonts = getCanvasFontFamilies();
-    const grad = ctx.createLinearGradient(0, 0, c.width, c.height);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.58, '#f6f2fc');
-    grad.addColorStop(1, '#ece5fb');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, c.width, c.height);
+  if (!ctx) return;
+  const fonts = getCanvasFontFamilies();
+  const grad = ctx.createLinearGradient(0, 0, c.width, c.height);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.58, '#f6f2fc');
+  grad.addColorStop(1, '#ece5fb');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, c.width, c.height);
 
-    const glow = ctx.createRadialGradient(c.width * 0.78, c.height * 0.22, 12, c.width * 0.78, c.height * 0.22, 230);
+  if (posterImg && posterImg.complete && posterImg.naturalWidth > 0) {
+    const scale = Math.max(c.width / posterImg.naturalWidth, c.height / posterImg.naturalHeight);
+    const dw = posterImg.naturalWidth * scale;
+    const dh = posterImg.naturalHeight * scale;
+    ctx.save();
+    ctx.globalAlpha = 0.86;
+    ctx.drawImage(posterImg, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+    ctx.restore();
+
+    const scrim = ctx.createLinearGradient(0, 0, 0, c.height);
+    scrim.addColorStop(0, 'rgba(20, 14, 34, 0.36)');
+    scrim.addColorStop(0.42, 'rgba(20, 14, 34, 0.14)');
+    scrim.addColorStop(1, 'rgba(18, 12, 30, 0.84)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, c.width, c.height);
+  } else {
+    const glow = ctx.createRadialGradient(
+      c.width * 0.78,
+      c.height * 0.22,
+      12,
+      c.width * 0.78,
+      c.height * 0.22,
+      230,
+    );
     glow.addColorStop(0, `${item.accentHex}30`);
     glow.addColorStop(1, 'rgba(245,243,250,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, c.width, c.height);
-
-    ctx.strokeStyle = 'rgba(36,27,53,0.12)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
-
-    ctx.fillStyle = 'rgba(136,73,238,0.10)';
-    ctx.fillRect(22, 22, 152, 30);
-    ctx.fillStyle = '#241b35';
-    ctx.font = `500 13px ${fonts.mono}`;
-    ctx.fillText(`${item.index}  ${item.category.toUpperCase()}`, 32, 42);
-
-    ctx.fillStyle = '#241b35';
-    ctx.font = `600 32px ${fonts.sans}`;
-    ctx.fillText(item.title, 24, c.height - 46);
-
-    ctx.fillStyle = '#6b5e85';
-    ctx.font = `italic 400 18px ${fonts.serif}`;
-    ctx.fillText(`${item.category}, ${item.year}`, 24, c.height - 22);
   }
+
+  const hasImg = Boolean(posterImg && posterImg.complete && posterImg.naturalWidth > 0);
+  ctx.strokeStyle = hasImg ? 'rgba(255,255,255,0.22)' : 'rgba(36,27,53,0.12)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
+
+  ctx.fillStyle = hasImg ? 'rgba(255,255,255,0.88)' : 'rgba(136,73,238,0.12)';
+  ctx.fillRect(22, 22, 160, 30);
+  ctx.fillStyle = '#241b35';
+  ctx.font = `500 13px ${fonts.mono}`;
+  ctx.fillText(`${item.index}  ${item.category.toUpperCase()}`, 32, 42);
+
+  // Play emblem top-right
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(c.width - 38, 37, 15, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(136,73,238,0.88)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(c.width - 42, 31);
+  ctx.lineTo(c.width - 32, 37);
+  ctx.lineTo(c.width - 42, 43);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = hasImg ? '#ffffff' : '#241b35';
+  ctx.font = `600 32px ${fonts.sans}`;
+  ctx.fillText(item.title, 24, c.height - 46);
+
+  ctx.fillStyle = hasImg ? 'rgba(255,255,255,0.82)' : '#6b5e85';
+  ctx.font = `italic 400 18px ${fonts.serif}`;
+  ctx.fillText(`${item.category}, ${item.year}`, 24, c.height - 22);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function createPlaceholderTexture(THREE: any, item: SphereMediaItem, index: number) {
+  const c = document.createElement('canvas');
+  c.width = 480;
+  c.height = 270;
+  paintCardCanvas(c, item, null);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    paintCardCanvas(c, item, img);
+    tex.needsUpdate = true;
+  };
+  img.src = getSphereFallbackPoster(index);
+
   return tex;
 }
 
@@ -263,7 +320,7 @@ export function initProjectsSphereGallery(opts: SphereGalleryOptions) {
   const planes: PlaneRecord[] = sphereItems.map((item, i) => {
     const unitPt = computeFibonacciSpherePoint(i, SPHERE_COUNT, 1);
     const baseDir = new THREE.Vector3(unitPt.x, unitPt.y, unitPt.z);
-    const placeholderTex = createPlaceholderTexture(THREE, item);
+    const placeholderTex = createPlaceholderTexture(THREE, item, i);
     const mat = new THREE.MeshBasicMaterial({
       map: placeholderTex,
       transparent: true,
@@ -687,10 +744,21 @@ export function initProjectsSphereGallery(opts: SphereGalleryOptions) {
 
       const skel = document.createElement('div');
       skel.className = 'kp-idx-skel';
+      const poster = document.createElement('img');
+      poster.className = 'kp-idx-poster';
+      poster.src = getSphereFallbackPoster(idx);
+      poster.alt = '';
+      poster.loading = 'lazy';
+      poster.decoding = 'async';
+      poster.setAttribute('aria-hidden', 'true');
       const skelTitle = document.createElement('span');
       skelTitle.className = 'kp-idx-skel-title';
       skelTitle.textContent = item.title;
-      skel.appendChild(skelTitle);
+      const playBadge = document.createElement('span');
+      playBadge.className = 'kp-idx-play-badge';
+      playBadge.setAttribute('aria-hidden', 'true');
+      playBadge.textContent = '▶';
+      skel.append(poster, skelTitle, playBadge);
 
       const vid = document.createElement('video');
       vid.crossOrigin = 'anonymous';
